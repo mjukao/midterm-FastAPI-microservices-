@@ -1,0 +1,21 @@
+﻿syntax = "proto3";
+
+package user;
+
+// UserRequest คือ message ที่ Client จะส่งมาเพื่อขอข้อมูล
+message UserRequest {
+  int32 user_id = 1; // ไอดีของผู้ใช้ที่ต้องการค้นหา
+}
+
+// UserResponse คือ message ที่ Server จะตอบกลับไป
+message UserResponse {
+  int32 user_id = 1;
+  string name = 2; // ชื่อจริง
+  string email = 3; // อีเมล
+}
+
+// UserService คือ service contract สำหรับ gRPC
+service UserService {
+  // ฟังก์ชัน GetUser รับ Request และส่งคืน Response
+  rpc GetUser (UserRequest) returns (UserResponse);
+}

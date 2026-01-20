@@ -1,0 +1,69 @@
+services:
+  service_a:
+    image: python:3.9-slim
+    container_name: service_a
+    working_dir: /app
+    volumes:
+      - ./requirements.txt:/app/requirements.txt
+      - ./service_a:/app/service_a
+    ports:
+      - "8001:8000"  # HTTP Port
+      - "50051:50051" # gRPC Port
+    command: >
+      bash -c "
+      echo 'Installing requirements...' &&
+      pip install --no-cache-dir -r requirements.txt &&
+      echo 'Generating Proto...' &&
+      python -m grpc_tools.protoc -I./service_a/proto --python_out=./service_a --grpc_python_out=./service_a ./service_a/proto/user.proto &&
+      echo 'Fixing Imports...' &&
+      sed -i 's/^import user_pb2/from . import user_pb2/' service_a/user_pb2_grpc.py &&
+      echo 'Starting Application...' &&
+      uvicorn service_a.main:app --host 0.0.0.0 --port 8000
+      "
+
+  service_b:
+    image: python:3.9-slim
+    container_name: service_b
+    working_dir: /app
+    volumes:
+      - ./requirements.txt:/app/requirements.txt
+      - ./service_b:/app/service_b
+    ports:
+      - "8002:8000"
+    depends_on:
+      - service_a
+      - service_c
+    environment:
+      - SERVICE_A_HOST=service_a
+      - SERVICE_A_PORT=50051
+      - SERVICE_C_URL=http://service_c:8000
+    command: >
+      bash -c "
+      echo 'Installing requirements...' &&
+      pip install --no-cache-dir -r requirements.txt &&
+      echo 'Generating Proto...' &&
+      python -m grpc_tools.protoc -I./service_b/proto --python_out=./service_b --grpc_python_out=./service_b ./service_b/proto/user.proto &&
+      echo 'Fixing Imports...' &&
+      sed -i 's/^import user_pb2/from . import user_pb2/' service_b/user_pb2_grpc.py &&
+      echo 'Starting Application...' &&
+      uvicorn service_b.main:app --host 0.0.0.0 --port 8000
+      "
+
+  service_c:
+    image: python:3.9-slim
+    container_name: service_c
+    working_dir: /app
+    volumes:
+      - ./requirements.txt:/app/requirements.txt
+      - ./service_c:/app/service_c
+    ports:
+      - "8003:8000"
+    command: >
+      bash -c "
+      echo 'Installing requirements...' &&
+      pip install --no-cache-dir -r requirements.txt &&
+      echo 'Generating Proto...' &&
+      python -m grpc_tools.protoc -I./service_c/proto --python_out=./service_c --grpc_python_out=./service_c ./service_c/proto/user.proto &&
+      echo 'Starting Application...' &&
+      uvicorn service_c.main:app --host 0.0.0.0 --port 8000
+      "
